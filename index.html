@@ -291,6 +291,10 @@
         .section {
             padding: clamp(1.2rem, 4vw, 2.5rem) 0 0.5rem;
         }
+        /* Щоб sticky-header не перекривав заголовок при переході за якорем */
+        #ordersSection {
+            scroll-margin-top: calc(70px + var(--safe-top));
+        }
         .section-head {
             display: flex;
             align-items: center;
@@ -378,6 +382,47 @@
             font-size: clamp(0.74rem, 2.4vw, 0.88rem);
             margin: 0;
         }
+
+        /* Статистика замовлень у компактному блоці */
+        .order-compact-stats {
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+            flex-wrap: wrap;
+            position: relative;
+            z-index: 2;
+            cursor: pointer;
+            transition: transform 0.25s ease;
+        }
+        .order-compact-stats:hover { transform: translateY(-2px); }
+        .ocs-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255, 204, 0, 0.18);
+            padding: 5px 12px;
+            border-radius: 50px;
+            font-size: clamp(0.7rem, 2.2vw, 0.82rem);
+            white-space: nowrap;
+            color: var(--text-dim);
+            transition: all 0.25s ease;
+        }
+        .ocs-chip b { color: var(--accent); font-weight: 700; }
+        .ocs-chip.ocs-done { border-color: rgba(0, 204, 102, 0.4); }
+        .ocs-chip.ocs-done b { color: var(--green); }
+        .ocs-chip.ocs-todo { border-color: rgba(255, 68, 68, 0.4); }
+        .ocs-chip.ocs-todo b { color: var(--red); }
+        .order-compact-stats:hover .ocs-chip { background: rgba(0, 0, 0, 0.55); }
+
+        .order-compact-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            position: relative;
+            z-index: 2;
+        }
         .order-compact-btn {
             position: relative;
             z-index: 2;
@@ -412,10 +457,43 @@
             transform: skewX(-25deg);
             animation: shine 4s infinite;
         }
-        @media (max-width: 560px) {
+
+        /* Кнопка переходу до списку замовлених */
+        .order-compact-link {
+            position: relative;
+            z-index: 2;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 10px 20px;
+            border-radius: 50px;
+            background: rgba(0, 153, 255, 0.18);
+            border: 1px solid rgba(0, 153, 255, 0.38);
+            color: #8fd0ff;
+            font-size: clamp(0.8rem, 2.5vw, 0.94rem);
+            font-weight: 700;
+            text-decoration: none;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-family: inherit;
+            white-space: nowrap;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .order-compact-link:hover {
+            background: #0099ff;
+            color: #fff;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(0, 153, 255, 0.45);
+        }
+        .order-compact-link:active { transform: translateY(0) scale(0.98); }
+
+        @media (max-width: 700px) {
             .order-compact { flex-direction: column; text-align: center; }
             .order-compact-text { flex-direction: column; gap: 4px; text-align: center; }
-            .order-compact-btn { width: 100%; }
+            .order-compact-stats { justify-content: center; }
+            .order-compact-actions { width: 100%; flex-direction: column; }
+            .order-compact-btn,
+            .order-compact-link { width: 100%; justify-content: center; text-align: center; }
         }
 
         /* ===== СІТКА КАРТОК ===== */
@@ -1460,7 +1538,24 @@
                         <p>Маєш гру, яку хочеш бачити українською? Залиш заявку!</p>
                     </div>
                 </div>
-                <button class="order-compact-btn" onclick="openOrderForm()">📝 Замовити</button>
+
+                <!-- Статистика по замовленнях (клікабельна → до списку) -->
+                <div class="order-compact-stats" id="orderCompactStats"
+                     onclick="scrollToOrders()"
+                     role="button" tabindex="0"
+                     onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();scrollToOrders();}"
+                     title="Перейти до списку замовлених ігор">
+                    <span class="ocs-chip">📋 Всього: <b id="ocsTotal">0</b></span>
+                    <span class="ocs-chip ocs-done">✅ Зроблено: <b id="ocsDone">0</b></span>
+                    <span class="ocs-chip ocs-todo">⏳ Не зроблено: <b id="ocsTodo">0</b></span>
+                </div>
+
+                <div class="order-compact-actions">
+                    <button class="order-compact-btn" onclick="openOrderForm()">📝 Замовити</button>
+                    <a class="order-compact-link" href="#ordersSection" onclick="scrollToOrders(); return false;" title="Перейти до списку замовлених ігор">
+                        📋 Переглянути замовлені
+                    </a>
+                </div>
             </div>
         </section>
     </div>
@@ -1615,7 +1710,7 @@
     <script>
         // ========== ІГРИ ==========
         const games = [
-	{
+    {
         id: "AoT3",
         title: "Українізатор для Attack on Titan 3",
         img: "images/AoT3.jpg",
@@ -2617,6 +2712,21 @@
             return diffDays <= 3; 
         }
 
+        // ========== ПЕРЕХІД ДО СПИСКУ ЗАМОВЛЕНИХ ==========
+        function scrollToOrders() {
+            const el = document.getElementById('ordersSection');
+            if (!el) return;
+            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            // Якщо застосований фільтр, який приховує всі замовлення — скидаємо на "Всі"
+            if (orderFilter !== 'all') {
+                orderFilter = 'all';
+                document.querySelectorAll('[data-order-filter]').forEach(b => {
+                    b.classList.toggle('active', b.getAttribute('data-order-filter') === 'all');
+                });
+                renderOrders();
+            }
+        }
+
         // ========== КОМЕНТАРІ (для ігор) ==========
         async function loadComments(gameId) {
             const container = document.getElementById('comments-list');
@@ -2915,9 +3025,32 @@
         }
 
         // ========== СПИСОК ЗАМОВЛЕНЬ (ТІЛЬКИ РУЧНИЙ) ==========
+        function updateOrderStats() {
+            const total = orderedGames.length;
+            const done = orderedGames.filter(g => g.done).length;
+            const todo = total - done;
+
+            // Статистика в секції замовлень
+            const statsEl = document.getElementById('ordersStats');
+            if (statsEl) {
+                statsEl.innerHTML = `
+                    <div class="stat">Всього: <b>${total}</b></div>
+                    <div class="stat">✅ Зроблено: <b>${done}</b></div>
+                    <div class="stat">⏳ Не зроблено: <b>${todo}</b></div>
+                `;
+            }
+
+            // Статистика в компактному блоці замовлення
+            const ocsTotal = document.getElementById('ocsTotal');
+            const ocsDone = document.getElementById('ocsDone');
+            const ocsTodo = document.getElementById('ocsTodo');
+            if (ocsTotal) ocsTotal.textContent = total;
+            if (ocsDone) ocsDone.textContent = done;
+            if (ocsTodo) ocsTodo.textContent = todo;
+        }
+
         function renderOrders() {
             const list = document.getElementById('ordersList');
-            const statsEl = document.getElementById('ordersStats');
             if (!list) return;
 
             const filtered = orderedGames.filter(g => {
@@ -2946,14 +3079,7 @@
                 }).join('');
             }
 
-            const total = orderedGames.length;
-            const done = orderedGames.filter(g => g.done).length;
-            const todo = total - done;
-            statsEl.innerHTML = `
-                <div class="stat">Всього: <b>${total}</b></div>
-                <div class="stat">✅ Зроблено: <b>${done}</b></div>
-                <div class="stat">⏳ Не зроблено: <b>${todo}</b></div>
-            `;
+            updateOrderStats();
         }
 
         // ========== МОДАЛЬНЕ ВІКНО ЗАМОВЛЕННЯ ==========
@@ -3384,6 +3510,8 @@
         function openFromHash() {
             const hash = window.location.hash.substring(1);
             if (!hash) { closeModal(); return; }
+            // Якщо хеш вказує на секцію замовлень — не відкриваємо модалку
+            if (hash === 'ordersSection') return;
             const game = games.find(g => g.id === hash);
             if (game) {
                 let idx = visibleGames.findIndex(g => g.id === hash);
